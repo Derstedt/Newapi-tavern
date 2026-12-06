@@ -35,7 +35,7 @@
 
 修正：README 的安装入口从旧称“任务插件”改为 rc.52 实际的“插件（`/task-plugins`）→ 上传插件”。复查后没有剩余阻塞项。
 
-真实 New API CLI 检查在发布阶段记录。本地环境没有 Docker/New API 可执行文件，以上不代表已在用户生产容器安装。
+真实 New API CLI 检查已在 GitHub Actions 的官方镜像中执行，结果见下节；未在用户生产容器安装。
 
 ## 公开仓库交付
 
@@ -44,3 +44,15 @@
 交付版本更新为 `1.0.1`：上轮已提供可安装的 `1.0.0`，更换 `meta.website` 会改变源码，递增版本符合宿主同 key/version 源码不可变的要求。`ingress`、插件 key 和配置 schema 未改变。
 
 发布前轻量独立复核确认已有测试、审查和部署材料完整；仓库名变化不影响测试或宿主 CLI 路径。
+
+## 官方宿主验证 — 2026-12-07
+
+[PR #1](https://github.com/Derstedt/Newapi-tavern/pull/1) 已创建。[GitHub Actions 运行](https://github.com/Derstedt/Newapi-tavern/actions/runs/47701877110) 成功，Node 22 与官方 `calciumion/new-api:v1.0.0-rc.52` 镜像实际执行了下列检查：
+
+| 检查 | 结果 |
+| --- | --- |
+| `npm test` | 20 项通过，0 失败 |
+| `new-api plugin lint plugin.js` | `plugin context_preinject@1.0.1 is valid` |
+| `new-api plugin test plugin.js --fixture fixtures/ingress.json` | `plugin fixture passed: 12/12 cases` |
+
+源码 ZIP 含 13 个文件，已核对可正常读取，独立 JS 与 ZIP 中的 `plugin.js` 内容一致。生产实现仍为单文件 88 行；这次交付只更新版本和仓库地址，没有改变 ingress 行为。

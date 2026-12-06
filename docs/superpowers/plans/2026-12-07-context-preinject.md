@@ -116,11 +116,11 @@ Docker 镜像 ENTRYPOINT 已核实为 `/new-api`；CI 只启动临时检查进�
 ## Task 6：公开 GitHub 仓库、PR 和交付包
 
 - [x] 使用用户已创建的公开仓库 `Derstedt/Newapi-tavern`，保留 main 初始提交与原有 MIT LICENSE。
-- [ ] 将已审查的 JS、测试、fixture、双语说明和计划放在 `feat/context-preinject` 分支，一次有意义的提交。
-- [ ] 创建面向 main 的 PR，说明需求、具体行为、持久化、多实例/Responses 边界、测试结果；不自动合并。
-- [ ] 检查 PR CI 的 Node 和真实宿主 lint/fixture 结果，失败则修正并重跑相关验证。
-- [ ] 生成 `newapi-context-preinject-v1.0.1.plugin.js` 和 `newapi-context-preinject-v1.0.1.zip`；ZIP 包含完整源码、安装说明和审查记录，排除 .git 与临时文件。
-- [ ] 验证 ZIP 可解压且 JS 与 PR 源码一致；提供文件链接、公开仓库、PR 和源码下载备份链接。
+- [x] 将已审查的 JS、测试、fixture、双语说明和计划放在 `feat/context-preinject` 分支；实现提交后补充实际验证记录。
+- [x] 创建面向 main 的 [PR #1](https://github.com/Derstedt/Newapi-tavern/pull/1)，说明需求、具体行为、持久化、多实例/Responses 边界、测试结果；保持未合并状态。
+- [x] [CI](https://github.com/Derstedt/Newapi-tavern/actions/runs/47701877110) 实际通过 Node 20 项测试、官方宿主 lint 与 12 项 fixture。
+- [x] 生成 `newapi-context-preinject-v1.0.1.plugin.js` 和 `newapi-context-preinject-v1.0.1.zip`；ZIP 包含完整源码、安装说明和审查记录，排除 .git 与临时文件。
+- [x] 验证 ZIP 可解压且 JS 与 PR 源码一致；交付文件链接、公开仓库、PR 和源码下载备份链接。
 
 ## 完成标准
 
