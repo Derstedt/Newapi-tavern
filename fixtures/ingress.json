@@ -1,0 +1,217 @@
+{
+  "cases": [
+    {
+      "name": "chat inserts an ordered block after the leading system and developer messages",
+      "hook": "ingress",
+      "args": [
+        {
+          "stage": "ingress", "format": "openai", "path": "/v1/chat/completions",
+          "model": "example-model", "group": "academic", "attempt": 0,
+          "instance": {"id": "academic-context", "name": "学术讨论"},
+          "config": {"messages": [
+            {"role": "user", "content": "请按结论、推导组织回答。"},
+            {"role": "assistant", "content": "我会先给出结论，再解释推导。"}
+          ]}
+        },
+        {"body": {
+          "model": "example-model", "stream": true, "prompt_cache_key": "existing-key",
+          "messages": [
+            {"role": "system", "content": "系统设定"},
+            {"role": "developer", "content": "应用设定"},
+            {"role": "user", "content": "第一轮问题"},
+            {"role": "developer", "content": "保留在历史中的设定"}
+          ]
+        }}
+      ],
+      "expected": {"action": "continue", "effects": [{"type": "json.patch", "ops": [
+        {"op": "add", "path": "/messages/2", "value": {"role": "user", "content": "请按结论、推导组织回答。"}},
+        {"op": "add", "path": "/messages/3", "value": {"role": "assistant", "content": "我会先给出结论，再解释推导。"}}
+      ]}]}
+    },
+    {
+      "name": "responses array adds only configured messages and preserves opaque history and media",
+      "hook": "ingress",
+      "args": [
+        {
+          "stage": "ingress", "format": "openai_responses", "path": "/v1/responses",
+          "model": "example-model", "group": "academic", "attempt": 0,
+          "instance": {"id": "academic-context", "name": "学术讨论"},
+          "config": {"messages": [
+            {"role": "user", "content": "请解释图片中的推导。"},
+            {"role": "assistant", "content": "我会逐步分析图中的信息。"}
+          ]}
+        },
+        {
+          "body": {
+            "model": "example-model", "instructions": "保留独立 instructions", "stream": true,
+            "input": [
+              {"type": "message", "role": "developer", "content": "应用设定"},
+              {"type": "reasoning", "id": "rs_example", "summary": [], "encrypted_content": "opaque-reasoning"},
+              {"type": "function_call", "id": "fc_example", "call_id": "call_example", "name": "lookup", "arguments": "{}"},
+              {"type": "function_call_output", "call_id": "call_example", "output": "已有结果"},
+              {"type": "message", "id": "msg_example", "role": "assistant", "phase": "final_answer", "status": "completed", "content": [{"type": "output_text", "text": "先前回答", "annotations": []}]},
+              {"role": "user", "content": [{"type": "input_text", "text": "解释这张图片"}, {"type": "input_image", "image_url": "[media:0]", "detail": "high"}]}
+            ]
+          },
+          "media": [{"index": 0, "path": "/input/5/content/1/image_url", "mimeType": "image/png", "bytes": 68}]
+        }
+      ],
+      "expected": {"action": "continue", "effects": [{"type": "json.patch", "ops": [
+        {"op": "add", "path": "/input/1", "value": {"role": "user", "content": "请解释图片中的推导。"}},
+        {"op": "add", "path": "/input/2", "value": {"role": "assistant", "content": "我会逐步分析图中的信息。"}}
+      ]}]}
+    },
+    {
+      "name": "responses string keeps whitespace and Unicode when converted to a user message",
+      "hook": "ingress",
+      "args": [
+        {
+          "stage": "ingress", "format": "openai_responses", "path": "/v1/responses",
+          "model": "example-model", "attempt": 0,
+          "instance": {"id": "writing-context", "name": "写作润色"},
+          "config": {"messages": [
+            {"role": "user", "content": "保留作者的语气。"},
+            {"role": "assistant", "content": "我会按原文语气润色。"}
+          ]}
+        },
+        {"body": {"model": "example-model", "input": "  第一行\n第二行：α + β = γ ✨\n  ", "instructions": "保留所有原始参数"}}
+      ],
+      "expected": {"action": "continue", "effects": [{"type": "json.patch", "ops": [
+        {"op": "replace", "path": "/input", "value": [
+          {"role": "user", "content": "保留作者的语气。"},
+          {"role": "assistant", "content": "我会按原文语气润色。"},
+          {"role": "user", "content": "  第一行\n第二行：α + β = γ ✨\n  "}
+        ]}
+      ]}]}
+    },
+    {
+      "name": "previous response history is not injected again",
+      "hook": "ingress",
+      "args": [
+        {
+          "stage": "ingress", "format": "openai_responses", "path": "/v1/responses",
+          "model": "example-model", "attempt": 0,
+          "instance": {"id": "academic-context", "name": "学术讨论"},
+          "config": {"messages": [{"role": "user", "content": "新编排只用于新链。"}]}
+        },
+        {"body": {"model": "example-model", "previous_response_id": "resp_previous", "input": "继续解释"}}
+      ],
+      "expected": {"action": "continue"}
+    },
+    {
+      "name": "conversation ID preserves server managed history",
+      "hook": "ingress",
+      "args": [
+        {
+          "stage": "ingress", "format": "openai_responses", "path": "/v1/responses",
+          "model": "example-model", "attempt": 0,
+          "instance": {"id": "academic-context", "name": "学术讨论"},
+          "config": {"messages": [{"role": "assistant", "content": "不要重复加入服务端会话。"}]}
+        },
+        {"body": {"model": "example-model", "conversation": "conv_existing", "input": [{"role": "user", "content": "本轮问题"}]}}
+      ],
+      "expected": {"action": "continue"}
+    },
+    {
+      "name": "conversation object also passes through on its first response",
+      "hook": "ingress",
+      "args": [
+        {
+          "stage": "ingress", "format": "openai_responses", "path": "/v1/responses",
+          "model": "example-model", "attempt": 0,
+          "instance": {"id": "academic-context", "name": "学术讨论"},
+          "config": {"messages": [{"role": "user", "content": "会话内容由调用方预置。"}]}
+        },
+        {"body": {"model": "example-model", "conversation": {"id": "conv_new"}, "input": "第一轮问题"}}
+      ],
+      "expected": {"action": "continue"}
+    },
+    {
+      "name": "null history references start a new chain and an empty input accepts the block",
+      "hook": "ingress",
+      "args": [
+        {
+          "stage": "ingress", "format": "openai_responses", "path": "/v1/responses",
+          "model": "example-model", "attempt": 0,
+          "instance": {"id": "academic-context", "name": "学术讨论"},
+          "config": {"messages": [{"role": "user", "content": "从这段编排开始。"}]}
+        },
+        {"body": {"model": "example-model", "previous_response_id": null, "conversation": null, "input": []}}
+      ],
+      "expected": {"action": "continue", "effects": [{"type": "json.patch", "ops": [
+        {"op": "add", "path": "/input/0", "value": {"role": "user", "content": "从这段编排开始。"}}
+      ]}]}
+    },
+    {
+      "name": "an empty instance configuration leaves a supported request unchanged",
+      "hook": "ingress",
+      "args": [
+        {
+          "stage": "ingress", "format": "openai", "path": "/v1/chat/completions",
+          "model": "example-model", "attempt": 0,
+          "instance": {"id": "empty-context", "name": "空编排"},
+          "config": {"messages": []}
+        },
+        {"body": {"model": "example-model", "messages": [{"role": "user", "content": "直接回答"}]}}
+      ],
+      "expected": {"action": "continue"}
+    },
+    {
+      "name": "late ingress does not inject into a selected channel request",
+      "hook": "ingress",
+      "args": [
+        {
+          "stage": "ingress", "format": "openai", "path": "/v1/chat/completions",
+          "model": "example-model", "upstreamModel": "upstream-model", "group": "academic", "attempt": 1,
+          "channel": {"id": 7, "type": 1},
+          "instance": {"id": "academic-context", "name": "学术讨论"},
+          "config": {"messages": [{"role": "user", "content": "只在早期 ingress 注入。"}]}
+        },
+        {"body": {"model": "upstream-model", "messages": [{"role": "user", "content": "本轮问题"}]}}
+      ],
+      "expected": {"action": "continue"}
+    },
+    {
+      "name": "the Responses compaction endpoint is outside the plugin scope",
+      "hook": "ingress",
+      "args": [
+        {
+          "stage": "ingress", "format": "openai_responses_compaction", "path": "/v1/responses/compact",
+          "model": "example-model", "attempt": 0,
+          "instance": {"id": "academic-context", "name": "学术讨论"},
+          "config": {"messages": [{"role": "user", "content": "只处理生成请求。"}]}
+        },
+        {"body": {"model": "example-model", "input": [{"role": "user", "content": "待压缩历史"}]}}
+      ],
+      "expected": {"action": "continue"}
+    },
+    {
+      "name": "multipart form text fields are not converted into JSON input arrays",
+      "hook": "ingress",
+      "args": [
+        {
+          "stage": "ingress", "format": "openai_responses", "path": "/v1/responses",
+          "model": "example-model", "attempt": 0,
+          "instance": {"id": "academic-context", "name": "学术讨论"},
+          "config": {"messages": [{"role": "user", "content": "保留表单。"}]}
+        },
+        {"body": {"model": "example-model", "input": "原表单文本"}, "form": true}
+      ],
+      "expected": {"action": "continue"}
+    },
+    {
+      "name": "a Responses request without input is not given a fabricated user message",
+      "hook": "ingress",
+      "args": [
+        {
+          "stage": "ingress", "format": "openai_responses", "path": "/v1/responses",
+          "model": "example-model", "attempt": 0,
+          "instance": {"id": "academic-context", "name": "学术讨论"},
+          "config": {"messages": [{"role": "assistant", "content": "仅用于显式输入。"}]}
+        },
+        {"body": {"model": "example-model", "instructions": "仅有 instructions"}}
+      ],
+      "expected": {"action": "continue"}
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+name: Test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Test request behavior
+        run: npm test
+      - name: Check New API plugin metadata
+        run: >-
+          docker run --rm -v "$PWD:/workspace:ro" -w /workspace
+          calciumion/new-api:v1.0.0-rc.52 plugin lint plugin.js
+      - name: Replay fixtures in New API
+        run: >-
+          docker run --rm -v "$PWD:/workspace:ro" -w /workspace
+          calciumion/new-api:v1.0.0-rc.52
+          plugin test plugin.js --fixture fixtures/ingress.json
