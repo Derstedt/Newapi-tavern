@@ -1,0 +1,14 @@
+{
+  "prompts": [
+    { "identifier": "main", "name": "推导规范", "role": "system", "content": "明确假设并检查量纲。", "injection_position": 0 },
+    { "identifier": "chatHistory", "marker": true },
+    { "identifier": "review", "role": "system", "content": "检查最后的问题是否包含隐含前提。", "injection_position": 1, "injection_depth": 1, "injection_order": 100 }
+  ],
+  "prompt_order": [
+    { "character_id": 100001, "order": [
+      { "identifier": "main", "enabled": true },
+      { "identifier": "chatHistory", "enabled": true },
+      { "identifier": "review", "enabled": true }
+    ] }
+  ]
+}
