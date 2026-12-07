@@ -84,3 +84,15 @@
 `preinject_semantics` 复审最终实现、测试与双语文档，并独立运行 28 项测试，全部通过。`preinject_code_review` 复核版本、原生表单、旧实例保存、缓存及多实例顺序说明，通过，无需修正项。
 
 官方宿主检查使用现有 [GitHub Actions 工作流](https://github.com/Derstedt/Newapi-tavern/actions/workflows/test.yml)，包括 Node 22 测试、官方镜像插件 lint 和同一份 15 项 fixture 重放。运行结果记录在本次 PR 的检查中。
+
+### 官方宿主验证与发布
+
+[PR #2](https://github.com/Derstedt/Newapi-tavern/pull/2) 已通过检查并合并到 `main`。[本版 GitHub Actions 运行](https://github.com/Derstedt/Newapi-tavern/actions/runs/47758120041) 的实际结果：
+
+| 检查 | 结果 |
+| --- | --- |
+| Node 22 `npm test` | 28 项通过，0 失败 |
+| 官方 rc.52 `plugin lint plugin.js` | `plugin context_preinject@1.1.0 is valid` |
+| 官方 rc.52 `plugin test plugin.js --fixture fixtures/ingress.json` | `plugin fixture passed: 15/15 cases` |
+
+交付 `newapi-context-preinject-v1.1.0.plugin.js` 与完整源码 ZIP。ZIP 含 14 个文件，独立 JS 与包内 `plugin.js` 内容一致。升级仍通过用户现有 New API 的插件版本管理完成。

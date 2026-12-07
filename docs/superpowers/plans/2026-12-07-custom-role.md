@@ -96,8 +96,8 @@ const messages = ctx.config.messages.map(message =>
 - [x] 更新双语安装步骤，说明「请求处理 → 编辑实例 → 设置 → 自定义角色」，及在消息「身份」选择「自定义」的绑定方式。
 - [x] 增加共享角色的配置与实际请求示例，说明旧实例保留和角色变更对前缀的影响。
 - [x] 更新双语版本说明及审查记录，完成独立代码和交付审查。
-- [ ] 通过 GitHub 连接器提交 feature 分支并创建 PR，运行现有 CI：Node 22 行为测试、官方镜像 `plugin lint`、`plugin test`。
-- [ ] 按用户已有 main 更新授权合并通过检查的 PR，提供版本化 JS、完整源码 ZIP、PR 和 CI 链接。
+- [x] 通过 GitHub 连接器提交 feature 分支并创建 PR，运行现有 CI：Node 22 行为测试、官方镜像 `plugin lint`、`plugin test`。
+- [x] 按用户已有 main 更新授权合并通过检查的 PR，提供版本化 JS、完整源码 ZIP、PR 和 CI 链接。
 
 ## Self-review
 
