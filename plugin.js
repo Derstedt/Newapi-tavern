@@ -2,7 +2,7 @@ export const meta = {
   apiVersion: 1,
   key: "context_preinject",
   name: { en: "Context Preinject", zh: "上下文预注入" },
-  version: "1.0.1",
+  version: "1.1.0",
   author: { name: "Derstedt", url: "https://github.com/Derstedt" },
   website: "https://github.com/Derstedt/Newapi-tavern",
   description: {
@@ -12,6 +12,16 @@ export const meta = {
   configSchema: {
     type: "object",
     properties: {
+      custom_role: {
+        type: "string",
+        title: { en: "Custom role", zh: "自定义角色" },
+        description: {
+          en: "Shared by messages whose role is Custom",
+          zh: "供身份选择「自定义」的消息统一使用",
+        },
+        default: "system",
+        minLength: 1,
+      },
       messages: {
         type: "array",
         title: { en: "Conversation", zh: "预注入对话" },
@@ -26,7 +36,12 @@ export const meta = {
             role: {
               type: "string",
               title: { en: "Role", zh: "身份" },
-              enum: ["user", "assistant"],
+              enum: ["user", "assistant", "custom"],
+              enumTitles: [
+                { en: "user", zh: "user" },
+                { en: "assistant", zh: "assistant" },
+                { en: "Custom", zh: "自定义" },
+              ],
               default: "user",
             },
             content: {
@@ -67,11 +82,14 @@ export function ingress(ctx, req) {
   }
   const field = chat ? "messages" : "input";
   const items = req.body?.[field];
+  const messages = ctx.config.messages.map(message =>
+    message.role === "custom" ? { ...message, role: ctx.config.custom_role } : message
+  );
   let ops;
   if (responses && typeof items === "string") {
     ops = [{
       op: "replace", path: "/input",
-      value: [...ctx.config.messages, { role: "user", content: items }],
+      value: [...messages, { role: "user", content: items }],
     }];
   } else {
     if (!Array.isArray(items)) return { action: "continue" };
@@ -80,7 +98,7 @@ export function ingress(ctx, req) {
       position++;
     }
     // Add only new text; existing items may contain host media placeholders.
-    ops = ctx.config.messages.map((message, index) => ({
+    ops = messages.map((message, index) => ({
       op: "add", path: `/${field}/${position + index}`, value: message,
     }));
   }
