@@ -56,3 +56,31 @@
 | `new-api plugin test plugin.js --fixture fixtures/ingress.json` | `plugin fixture passed: 12/12 cases` |
 
 源码 ZIP 含 13 个文件，已核对可正常读取，独立 JS 与 ZIP 中的 `plugin.js` 内容一致。生产实现仍为单文件 88 行；这次交付只更新版本和仓库地址，没有改变 ingress 行为。
+
+## 1.1.0 自定义角色 — 2026-12-07
+
+### 计划审查
+
+`preinject_contract` 与 `preinject_semantics` 分别审查 [自定义角色计划](superpowers/plans/2026-12-07-custom-role.md)，均通过。
+
+- 宿主原生 `enumTitles` 显示「自定义」，配置保存 `custom`。每实例单独的 `custom_role` 字段默认 `system`，不设为必填。
+- 查阅实际前端和后端确认：旧实例打开时字段可能为空；保存和试运行会省略可选空字段，由宿主补入默认值。旧 user/assistant 实例无需迁移或运行时兜底。
+- 采纳语义审查发现：自定义 system/developer 可能改变后续实例的前导扫描位置。双语 README 与设计规格已改为按实际插入规则说明，不再保证重叠实例恒定 B、A 顺序。
+
+### 实施与验证
+
+先新增行为测试，观察到 4 项因仍输出 `custom` 而失败，再添加一次纯消息映射。Chat、Responses 数组和字符串共用映射结果，原正文、原请求与保存的占位消息均不改写。
+
+`preinject_semantics` 在未使用新增实现生成预期的情况下，独立写出 3 个固定 fixture，覆盖 narrator、developer、system 角色与三种请求形态。原有 12 项 fixture 保留缺省 `custom_role` 的配置，验证旧实例兼容。
+
+本地 `node --check plugin.js` 通过，`npm test` 共 28 项通过（13 项行为测试与 15 项 fixture）。新增覆盖包括多条占位共享值、实例隔离、重复请求稳定、客户端原 role 不变、正文不模板替换，以及未使用的角色设置不改变请求。
+
+### 第一轮代码审查
+
+`preinject_code_review` 独立审查生产代码与测试，通过，无需修正代码项。生产插件为单文件 106 行；新增内容只有 schema 元信息和一次角色映射，没有新增依赖或状态。
+
+### 第二轮代码与交付审查
+
+`preinject_semantics` 复审最终实现、测试与双语文档，并独立运行 28 项测试，全部通过。`preinject_code_review` 复核版本、原生表单、旧实例保存、缓存及多实例顺序说明，通过，无需修正项。
+
+官方宿主检查使用现有 [GitHub Actions 工作流](https://github.com/Derstedt/Newapi-tavern/actions/workflows/test.yml)，包括 Node 22 测试、官方镜像插件 lint 和同一份 15 项 fixture 重放。运行结果记录在本次 PR 的检查中。

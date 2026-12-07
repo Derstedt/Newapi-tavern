@@ -7,14 +7,14 @@ translations:
 
 [中文说明](README.zh-CN.md)
 
-Compose an ordered block of `user` and `assistant` messages in New API, then insert it into incoming Chat Completions or Responses requests before protocol conversion.
+Compose an ordered conversation in New API using `user`, `assistant` or a shared custom role, then insert it into incoming Chat Completions or Responses requests before protocol conversion.
 
 The complete plugin is [plugin.js](plugin.js). Install it in your existing New API service. New API supplies the editor, named configurations, request routing and database storage.
 
 | Item | Value |
 | --- | --- |
 | Plugin key | `context_preinject` |
-| Version | `1.0.1` |
+| Version | `1.1.0` |
 | Author | Derstedt |
 | Host contract | New API `v1.0.0-rc.52`, plugin API v1 |
 | Request hook | Early `ingress` |
@@ -24,9 +24,9 @@ The complete plugin is [plugin.js](plugin.js). Install it in your existing New A
 
 1. Download [plugin.js](plugin.js) with GitHub's **Download raw file** action, or use the file from the source ZIP.
 2. Sign in as the New API root administrator. Open **Plugins** (`/task-plugins`) and choose **Upload plugin** to upload the JS file. New API checks the module when installing it.
-3. Open the **Request processing** settings and add an instance of **Context Preinject**. Give it a useful name, such as “Academic discussion”.
+3. Open **Administrator → Request processing** (`/request-processing`), click **Add**, and choose **Context Preinject**. Give the instance a useful name, such as “Academic discussion”. Use the pencil button at the end of an existing instance's row to edit it.
 4. Choose the fixed groups that should use this configuration. Leave **All requests / Global** off. Select models if the block should apply to only part of the group; an empty model list means every model in that group.
-5. In **Conversation**, add entries, choose `user` or `assistant`, and enter the text. Use the up/down controls to order the conversation. Text is used as entered, including spaces and line breaks.
+5. In **Settings**, enter a **Custom role**, such as `system` or `developer`, in its separate field. Add entries under **Conversation**, choose `user`, `assistant` or **Custom**, and enter the text. Use the up/down controls to order the conversation. Text is used as entered, including spaces and line breaks.
 6. Use the editor's dry run with a Chat Completions or Responses example, then save and enable the instance.
 7. Make requests with a New API token fixed to the selected group. Your existing channels must serve the requested models in that group.
 
@@ -36,6 +36,7 @@ A configuration contains this data; the native editor lets you maintain it witho
 
 ```json
 {
+  "custom_role": "system",
   "messages": [
     { "role": "user", "content": "Explain your assumptions before deriving the result." },
     { "role": "assistant", "content": "I will state the assumptions, develop the derivation, and check the result." }
@@ -44,6 +45,27 @@ A configuration contains this data; the native editor lets you maintain it witho
 ```
 
 The plugin does not register a model or a channel. Clients continue calling the models already configured in New API.
+
+### Custom role
+
+**Custom role** is a separate text field above **Conversation**, saved per instance. New instances start with `system`. Every message's **Role** dropdown has the same **Custom** option; messages using it read the shared field when the request is assembled.
+
+For example, save this configuration:
+
+```json
+{
+  "custom_role": "developer",
+  "messages": [
+    { "role": "custom", "content": "State the assumptions first." },
+    { "role": "user", "content": "Derive conservation of energy." },
+    { "role": "custom", "content": "Check the dimensions at the end." }
+  ]
+}
+```
+
+The three injected roles are `developer`, `user`, and `developer`. Change the shared field to `system` and save to update both messages that use **Custom**. Other instances keep their own settings.
+
+`custom` is the placeholder stored in the configuration. Message text, including text that looks like a placeholder, stays unchanged. Enter a role name supported by your channel and upstream; the plugin writes it literally to the request's `role`. Chat Completions and Responses use the same rule.
 
 ## Multiple named configurations
 
@@ -59,7 +81,7 @@ The same model can use different blocks through different groups. Give each grou
 
 Model filters use the client-facing model name, with New API's `@` modifiers removed. They are exact names, not wildcard patterns. For an FC alias, enter the alias such as `example-model-fc`.
 
-Use non-overlapping group/model selections, or enable one alternative at a time. New API executes every matching enabled instance. If instance A runs before B, both insert after the leading system/developer messages, so the final order is **system/developer → B → A → original conversation**. The plugin does not make a hidden choice between matching instances.
+Use non-overlapping group/model selections, or enable one alternative at a time. New API executes every matching enabled instance. Each instance inserts after the consecutive leading `system` / `developer` messages present at that point. A custom role injected by an earlier instance may extend that prefix when it resolves to `system` or `developer`, so the final placement depends on the actual message order.
 
 ## Request behavior
 
@@ -160,7 +182,7 @@ Back up the same primary database that already holds your New API settings. The 
 
 Identical request content and configuration produce identical inserted content. Text is not trimmed, templated or decorated with timestamps, random values, version identifiers or instance names. The plugin does not change `cache_control`, `prompt_cache_key` or `prompt_cache_retention`.
 
-A stable identical prefix preserves a condition needed for upstream prompt-cache reuse. Cache hits still depend on the provider, model, minimum cacheable length, retention and the rest of the request prefix. First enabling the plugin, editing its messages or switching configurations changes that prefix.
+A stable identical prefix preserves a condition needed for upstream prompt-cache reuse. Cache hits still depend on the provider, model, minimum cacheable length, retention and the rest of the request prefix. First enabling the plugin, editing messages, changing a custom role in use, or switching configurations changes the corresponding input. Changing the shared role field alone has no effect when no message uses **Custom**.
 
 Injected messages are part of the input context and contribute input tokens under the channel's existing billing rules. Provider cache discounts apply according to the usage it reports.
 
@@ -185,6 +207,8 @@ curl https://new-api.example.com/v1/responses \
 ## Update and maintain
 
 Upload a later plugin version with the same `context_preinject` key and activate it in New API's version controls. The named instances continue referring to that key. Save edits to an instance to apply them to new requests; start a new Responses chain when changing its injected context.
+
+Upgrading from 1.0.x to 1.1.0 keeps existing `user` / `assistant` conversations working without recreating their instances. The new role field may appear empty when first opening an older instance. Fill it with the desired role before saving messages that use **Custom**. Leaving the field empty when saving uses the host-applied default, `system`.
 
 To stop a configuration from applying, disable its instance. Keeping it saved makes it available for later editing or reuse.
 

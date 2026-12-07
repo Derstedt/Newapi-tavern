@@ -212,3 +212,76 @@ test("Separate presets have no shared state and preserve a stable prefix across 
   );
   assert.deepEqual({ firstTurn, secondTurn, preset, other }, before);
 });
+
+const customPreset = [
+  { role: "custom", content: "  保留 custom 和 {{custom_role}} 原文\n🪐" },
+  { role: "user", content: "示例问题" },
+  { role: "assistant", content: "示例回答" },
+  { role: "custom", content: "另一条设定" },
+];
+
+for (const example of [
+  { name: "Chat", format: "openai", field: "messages", input: [
+    { role: "system", content: "原始设定" }, { role: "user", content: "当前问题" },
+  ] },
+  { name: "Responses array", format: "openai_responses", field: "input", input: [
+    { role: "system", content: "原始设定" }, { role: "user", content: "当前问题" },
+  ] },
+  { name: "Responses string", format: "openai_responses", field: "input", input: "  当前问题\n" },
+]) {
+  test(`${example.name} resolves every custom role from the instance field without changing text`, () => {
+    const ctx = freeze({
+      ...context(example.format),
+      config: { custom_role: "developer", messages: structuredClone(customPreset) },
+    });
+    const body = freeze({
+      model: "example-model", prompt_cache_key: "existing-key", stream: true,
+      [example.field]: example.input,
+    });
+    const stringInput = typeof example.input === "string";
+    const before = structuredClone({ ctx, body });
+    const result = ingress(ctx, { body });
+    assert.deepEqual(apply(body, result), {
+      ...body,
+      [example.field]: [
+        ...(stringInput ? [] : [example.input[0]]),
+        { role: "developer", content: "  保留 custom 和 {{custom_role}} 原文\n🪐" },
+        { role: "user", content: "示例问题" },
+        { role: "assistant", content: "示例回答" },
+        { role: "developer", content: "另一条设定" },
+        ...(stringInput ? [{ role: "user", content: example.input }] : [example.input[1]]),
+      ],
+    });
+    assert.deepEqual(ingress(ctx, { body }), result);
+    assert.deepEqual({ ctx, body }, before);
+  });
+}
+
+test("Custom roles are resolved per instance and per request without rewriting saved placeholders", () => {
+  const messages = freeze([{ role: "custom", content: "固定正文" }]);
+  const first = freeze({ ...context(), config: { custom_role: "narrator", messages } });
+  const second = freeze({ ...context(), config: { custom_role: "system", messages } });
+  const body = freeze({ messages: [{ role: "custom", content: "客户端自己的角色" }] });
+  const initial = ingress(first, { body });
+
+  assert.deepEqual(apply(body, initial).messages, [
+    { role: "narrator", content: "固定正文" }, ...body.messages,
+  ]);
+  assert.deepEqual(apply(body, ingress(second, { body })).messages, [
+    { role: "system", content: "固定正文" }, ...body.messages,
+  ]);
+  assert.deepEqual(ingress(first, { body }), initial);
+  assert.deepEqual(messages, [{ role: "custom", content: "固定正文" }]);
+});
+
+test("An unused custom role does not change existing user and assistant requests", () => {
+  for (const format of ["openai", "openai_responses"]) {
+    const body = format === "openai" ? { messages: [] } : { input: "当前问题" };
+    const original = context(format);
+    const expected = ingress(original, { body });
+    for (const custom_role of ["system", "developer", "narrator"]) {
+      const ctx = { ...original, config: { ...original.config, custom_role } };
+      assert.deepEqual(ingress(ctx, { body }), expected);
+    }
+  }
+});

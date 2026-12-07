@@ -212,6 +212,99 @@
         {"body": {"model": "example-model", "instructions": "仅有 instructions"}}
       ],
       "expected": {"action": "continue"}
+    },
+    {
+      "name": "custom Chat roles use the shared literal name while standard roles stay unchanged",
+      "hook": "ingress",
+      "args": [
+        {
+          "stage": "ingress", "format": "openai", "path": "/v1/chat/completions",
+          "model": "example-model", "group": "writing", "attempt": 0,
+          "instance": {"id": "writing-context", "name": "写作编排"},
+          "config": {
+            "custom_role": "narrator",
+            "messages": [
+              {"role": "custom", "content": "先说明故事发生的背景。"},
+              {"role": "user", "content": "保留正文中的 custom 与 {{custom_role}}。"},
+              {"role": "custom", "content": "再介绍人物。"},
+              {"role": "assistant", "content": "这是示例回答。"}
+            ]
+          }
+        },
+        {"body": {
+          "model": "example-model", "stream": true, "prompt_cache_key": "writing-session",
+          "messages": [
+            {"role": "system", "content": "原系统设定"},
+            {"role": "developer", "content": "原应用设定"},
+            {"role": "user", "content": "继续这个故事。"}
+          ]
+        }}
+      ],
+      "expected": {"action": "continue", "effects": [{"type": "json.patch", "ops": [
+        {"op": "add", "path": "/messages/2", "value": {"role": "narrator", "content": "先说明故事发生的背景。"}},
+        {"op": "add", "path": "/messages/3", "value": {"role": "user", "content": "保留正文中的 custom 与 {{custom_role}}。"}},
+        {"op": "add", "path": "/messages/4", "value": {"role": "narrator", "content": "再介绍人物。"}},
+        {"op": "add", "path": "/messages/5", "value": {"role": "assistant", "content": "这是示例回答。"}}
+      ]}]}
+    },
+    {
+      "name": "Responses array resolves every custom entry to the instance developer role",
+      "hook": "ingress",
+      "args": [
+        {
+          "stage": "ingress", "format": "openai_responses", "path": "/v1/responses",
+          "model": "example-model", "group": "academic", "attempt": 0,
+          "instance": {"id": "academic-context", "name": "学术编排"},
+          "config": {
+            "custom_role": "developer",
+            "messages": [
+              {"role": "custom", "content": "先给出假设。"},
+              {"role": "user", "content": "然后按步骤推导。"},
+              {"role": "custom", "content": "最后检查量纲。"}
+            ]
+          }
+        },
+        {"body": {
+          "model": "example-model", "instructions": "原 instructions",
+          "input": [
+            {"type": "message", "role": "developer", "content": "原应用设定"},
+            {"role": "user", "content": [{"type": "input_text", "text": "推导能量守恒。"}]}
+          ]
+        }}
+      ],
+      "expected": {"action": "continue", "effects": [{"type": "json.patch", "ops": [
+        {"op": "add", "path": "/input/1", "value": {"role": "developer", "content": "先给出假设。"}},
+        {"op": "add", "path": "/input/2", "value": {"role": "user", "content": "然后按步骤推导。"}},
+        {"op": "add", "path": "/input/3", "value": {"role": "developer", "content": "最后检查量纲。"}}
+      ]}]}
+    },
+    {
+      "name": "Responses string uses the shared system role without changing the original user text",
+      "hook": "ingress",
+      "args": [
+        {
+          "stage": "ingress", "format": "openai_responses", "path": "/v1/responses",
+          "model": "example-model", "attempt": 0,
+          "instance": {"id": "system-context", "name": "系统编排"},
+          "config": {
+            "custom_role": "system",
+            "messages": [
+              {"role": "custom", "content": "使用中文回答。"},
+              {"role": "assistant", "content": "这是保留身份的示例回答。"},
+              {"role": "custom", "content": "保持解释简洁。"}
+            ]
+          }
+        },
+        {"body": {"model": "example-model", "input": "  custom 是什么？\n原文不替换 {{custom_role}}。  ", "instructions": "原 instructions"}}
+      ],
+      "expected": {"action": "continue", "effects": [{"type": "json.patch", "ops": [
+        {"op": "replace", "path": "/input", "value": [
+          {"role": "system", "content": "使用中文回答。"},
+          {"role": "assistant", "content": "这是保留身份的示例回答。"},
+          {"role": "system", "content": "保持解释简洁。"},
+          {"role": "user", "content": "  custom 是什么？\n原文不替换 {{custom_role}}。  "}
+        ]}
+      ]}]}
     }
   ]
 }
