@@ -1,0 +1,5 @@
+tools/editor.html
+.venv-browser/
+__pycache__/
+test/legacy-v2.js.txt
+artifacts/

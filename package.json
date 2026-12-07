@@ -1,7 +1,15 @@
 {
   "name": "newapi-context-preinject",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "type": "module",
-  "scripts": { "test": "node --test" },
-  "engines": { "node": ">=22" }
+  "scripts": {
+    "pretest": "node tools/build-editor.mjs",
+    "test": "node --test",
+    "build:editor": "node tools/build-editor.mjs",
+    "check:editor": "node tools/build-editor.mjs --check",
+    "test:browser": "python3 test/editor_browser.py"
+  },
+  "engines": {
+    "node": ">=22"
+  }
 }

@@ -16,19 +16,42 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - name: Test request behavior and import tools
+      - name: Test request behavior, imports and editor model
         run: npm test
       - name: Check New API plugin metadata
         run: >-
           docker run --rm -v "$PWD:/workspace:ro" -w /workspace
           calciumion/new-api:v1.0.0-rc.52 plugin lint plugin.js
-      - name: Replay legacy fixtures in New API
-        run: >-
-          docker run --rm -v "$PWD:/workspace:ro" -w /workspace
-          calciumion/new-api:v1.0.0-rc.52
-          plugin test plugin.js --fixture fixtures/ingress.json
-      - name: Replay v2 fixtures in New API
-        run: >-
-          docker run --rm -v "$PWD:/workspace:ro" -w /workspace
-          calciumion/new-api:v1.0.0-rc.52
-          plugin test plugin.js --fixture fixtures/processor-v2.json
+      - name: Replay legacy, v2 and editor fixtures in New API
+        run: |
+          for fixture in fixtures/ingress.json fixtures/processor-v2.json fixtures/ui-v2.1.json; do
+            docker run --rm -v "$PWD:/workspace:ro" -w /workspace \
+              calciumion/new-api:v1.0.0-rc.52 plugin test plugin.js --fixture "$fixture"
+          done
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Build offline editor from the shared engine
+        run: npm run build:editor
+      - name: Prepare pinned browser test environment
+        run: |
+          python3 -m venv .venv-browser
+          .venv-browser/bin/pip install playwright==1.57.0
+          .venv-browser/bin/python -m playwright install --with-deps chromium
+      - name: Run real Chromium interactions and adversarial cases
+        run: .venv-browser/bin/python test/editor_browser.py
+      - name: Publish installable plugin and offline editor
+        uses: actions/upload-artifact@v7
+        with:
+          name: newapi-tavern-v2.1-editor
+          path: |
+            plugin.js
+            tools/editor.html
+            docs/editor-guide.zh-CN.md
+            examples/editor-config.json
+          if-no-files-found: error
+          retention-days: 30
