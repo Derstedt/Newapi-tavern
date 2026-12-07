@@ -1,12 +1,28 @@
 ---
 changelogVersion: 1
 plugin: "context_preinject"
-version: "2.0.0"
+version: "2.1.0"
 locale: "en"
 translations:
   zh-CN: CHANGELOG.zh-CN.md
 ---
 # Changelog
+
+## [2.1.0]
+
+### Added
+
+- Offline guided editor with effective-mode visibility, opt-in custom fields, file import sidebar and explicit role/serialization guidance.
+- Shared-engine examples and request previews in a cancellable, time-limited Worker; no networking or credential input.
+- Complete configuration packages, native/Tavern/legacy-config import and explicit inspect/apply/restore flows.
+- Editor-package source in the native form; it hides and does not combine with the compatibility parameter fields.
+- Browser interaction tests, editor state/property tests, package host fixtures and CI-built downloadable artifacts.
+
+### Compatibility
+
+- v1/v2 settings and request processing semantics are unchanged. The editor is a companion, not a native host sidebar extension.
+- Fresh editor drafts use plain embedding; legacy runtime defaults remain labels. Exports save active configuration, not inactive temporary UI drafts.
+- Generated HTML is built from shared sources rather than committed as duplicated code. Plugin installation still requires only plugin.js.
 
 ## [2.0.0]
 

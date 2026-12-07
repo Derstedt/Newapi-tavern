@@ -1,0 +1,20 @@
+{
+  "kind": "newapi-tavern-config",
+  "version": 1,
+  "config": {
+    "source": "panel",
+    "grouping": "whole",
+    "mode": "embed",
+    "target": "system",
+    "occurrence": "first",
+    "side": "after",
+    "missing": "skip",
+    "serialization": "plain",
+    "separator": "\n\n",
+    "role_override": "preserve",
+    "custom_role": "system",
+    "messages": [
+      {"enabled": true, "role": "system", "content": "先说明假设，再给出结论与推导。"}
+    ]
+  }
+}

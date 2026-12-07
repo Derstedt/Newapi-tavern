@@ -12,12 +12,12 @@ function placementFields() {
     target: { ...choice("Target", "定位目标", ["head", "system", "user", "assistant", "custom", "regex", "start", "end"], "head",
       ["前导指令块", "system 消息", "user 消息", "assistant 消息", "自定义角色", "正则匹配", "请求开头", "请求末尾"]), visibleWhen: { mode: ["relative", "embed"] } },
     occurrence: { ...choice("Occurrence", "目标序号", ["first", "second", "last", "penultimate"], "first", ["第一条", "第二条", "最后一条", "倒数第二条"]), visibleWhen: { mode: ["relative", "embed"], target: ["system", "user", "assistant", "custom", "regex"] } },
-    side: { ...choice("Side", "目标前后", ["before", "after"], "after", ["之前 / 正文开头", "之后 / 正文末尾"]), visibleWhen: { mode: ["relative", "embed"] } },
+    side: { ...choice("Side", "放在目标的哪一侧", ["before", "after"], "after", ["之前 / 正文开头", "之后 / 正文末尾"]), visibleWhen: { mode: ["relative", "embed"] } },
     depth: { type: "integer", title: text("Depth", "深度"), default: 0, minimum: 0, maximum: 100000,
       description: text("0 appends; N inserts before the Nth history message from the end", "0 为末尾；N 为倒数第 N 条历史消息之前；超出时放到历史开头"), visibleWhen: { mode: "depth" } },
     depth_role: { ...choice("Count history roles", "深度计数角色", ["all", "user", "assistant", "custom"], "all", ["全部对话消息", "仅 user", "仅 assistant", "自定义角色"]), visibleWhen: { mode: "depth" } },
     target_role: { ...string("Custom target role", "自定义定位角色", "developer"), minLength: 1,
-      description: text("Used by custom target, depth and regex filters", "供自定义目标、深度计数和正则角色筛选使用，与注入角色独立") },
+      description: text("Used by custom target, depth and regex filters", "仅选自定义定位/计数/正则筛选角色时使用。它查找原消息，不决定新消息角色") },
     pattern: { ...string("Target regex", "目标正则表达式"), format: "textarea", maxLength: 2048, visibleWhen: { target: "regex", mode: ["relative", "embed"] } },
     flags: { ...string("Regex flags", "正则标志"), maxLength: 4, pattern: "^[imsu]*$", visibleWhen: { target: "regex", mode: ["relative", "embed"] } },
     regex_role: { ...choice("Regex role filter", "正则角色筛选", ["any", ...roles], "any", ["全部对话角色", "system", "user", "assistant", "自定义角色"]), visibleWhen: { target: "regex", mode: ["relative", "embed"] } },
@@ -35,34 +35,38 @@ export const meta = {
   apiVersion: 1,
   key: "context_preinject",
   name: text("Tavern Preset Processor", "酒馆预设后处理"),
-  version: "2.0.0",
+  version: "2.1.0",
   author: { name: "Derstedt", url: "https://github.com/Derstedt" },
   website: "https://github.com/Derstedt/Newapi-tavern",
   description: text("Insert or embed saved presets by role, depth or regex", "按角色、深度或正则定位，整体或逐条注入、嵌入预设"),
   configSchema: {
     type: "object",
     properties: {
-      source: choice("Preset source", "预设来源", ["panel", "json"], "panel", ["面板消息列表", "整份预设 JSON"]),
+      source: { ...choice("Editing method", "编辑方式", ["panel", "json", "editor"], "panel", ["原生参数表单（兼容旧配置）", "导入预设内容 JSON", "可视化编辑器完整配置"]),
+        description: text("Use tools/editor.html for guided controls, file import and live preview. Paste its complete package below; no server or credentials are needed", "首次使用建议打开 tools/editor.html：按步骤选择、侧栏导入、查看实际请求；导出完整配置包后选择第三项粘贴保存。无需服务器或凭据") },
+      editor_config: { type: "object", format: "json", title: text("Editor configuration package", "粘贴编辑器导出的完整配置包"), default: {}, visibleWhen: { source: "editor" },
+        description: text("Includes entries, positions, roles and text formatting. Other instance fields are not used in this mode", "此包包含条目、定位、角色和正文格式。此模式不再叠加下方旧表单参数；保存后点击右侧试一试核对") },
       preset: { type: "object", format: "json", title: text("Preset JSON", "预设 JSON"), default: {}, visibleWhen: { source: "json" },
         description: text("Paste a native {messages:[...]} or SillyTavern preset; use tools/importer.html for files", "粘贴原生 {messages:[...]} 或酒馆预设。酒馆仅导入静态文本，宏不执行；文件用 tools/importer.html 读取") },
       order_id: { ...string("SillyTavern order ID", "酒馆排序组 ID", "100001"), visibleWhen: { source: "json" } },
-      grouping: choice("Processing unit", "处理单位", ["whole", "separate"], "whole", ["整体：同一位置的有序块", "分开：允许逐条独立定位"]),
-      custom_role: { ...string("Custom injection role", "自定义注入角色", "system"), minLength: 1 },
-      role_override: choice("Injection role override", "统一注入角色", ["preserve", ...roles], "preserve", ["保留每条角色", "system", "user", "assistant", "自定义角色"]),
-      serialization: { ...choice("Embedding serialization", "嵌入正文结构", ["plain", "labels", "json"], "labels", ["纯正文拼接", "带角色标签的正文", "JSON 文本"]),
-        description: text("Embedding inherits the target role; labels/JSON are text, not API messages", "嵌入继承目标消息身份；标签和 JSON 只是正文，不是额外 API 消息") },
-      separator: { ...string("Text separator", "正文分隔符", "\n\n"), format: "textarea" },
+      grouping: choice("Processing unit", "如何安排条目", ["whole", "separate"], "whole", ["整套放在同一位置", "允许每条设置不同位置"]),
+      custom_role: { ...string("Custom injection role", "共享自定义角色名称", "system"), minLength: 1 },
+      role_override: choice("Injection role override", "覆盖所有条目的角色", ["preserve", ...roles], "preserve", ["保留每条角色", "system", "user", "assistant", "自定义角色"]),
+      serialization: { ...choice("Embedding serialization", "嵌入时如何组织正文", ["plain", "labels", "json"], "labels", ["只拼接正文（一般指令）", "正文前加角色名（示例对话）", "JSON 文本（保留数据结构）"]),
+        description: text("Embedding inherits the target role; labels/JSON are text, not API messages", "仅嵌入有效。例：原 system 正文 S，预设 user:P、assistant:Q。纯正文→S\n\nP\n\nQ；角色名→S\n\n[user]\nP\n\n[assistant]\nQ；JSON→S 后接 [{role:user,content:P},…] 的 JSON 文本。三者仍是原来一条 system，标签不是 API 身份。通常选纯正文；需示例对话选角色名；下游确需结构化文本才选 JSON。完整演示见可视化编辑器") },
+      separator: { ...string("Text separator", "嵌入文本之间的分隔符", "\n\n"), format: "textarea",
+        description: text("Only embedding uses this. Two actual line breaks by default, not the literal characters \\n. The guided editor offers visible choices", "仅嵌入使用。默认两个实际换行，即段落间空一行；不是字面量 \\n。可视化编辑器提供空一行、换行、不分隔及自定义选项，并显示转义后的真实值") },
       ...placementSchema,
       messages: {
         type: "array", title: text("Preset entries", "预设条目"), default: [], maxItems: 512, visibleWhen: { source: "panel" },
         items: { type: "object", title: text("Entry", "条目"), required: ["role", "content"], properties: {
           name: string("Name", "名称（不发送）"),
-          enabled: { type: "boolean", title: text("Enabled", "启用"), default: true },
-          role: choice("Role", "注入身份", roles, "user", ["system", "user", "assistant", "自定义"]),
+          enabled: { type: "boolean", title: text("Enabled", "使用此条目"), default: true },
+          role: choice("Role", "本条预设角色", roles, "user", ["system", "user", "assistant", "自定义"]),
           custom_role: { ...string("Entry custom role", "本条自定义角色"), visibleWhen: { role: "custom" },
             description: text("Empty uses the instance custom role", "留空时使用上方统一的自定义注入角色") },
           content: { type: "string", title: text("Content", "正文"), format: "textarea" },
-          override: { type: "boolean", title: text("Own placement (separate mode only)", "独立定位（仅分开处理生效）"), default: false },
+          override: { type: "boolean", title: text("Own placement (separate mode only)", "本条单独设置位置（仅逐条模式）"), default: false },
           ...entryFields,
         } },
       },
@@ -75,6 +79,29 @@ export const meta = {
       body: { model: "example-model", instructions: "原始系统设定", input: "解释惯性" } },
   ],
 };
+
+
+// The host supports sibling conditions only. The bundled editor handles the
+// cross-row dependencies; the compatibility form keeps its original storage.
+const nativeFields = meta.configSchema.properties;
+const fieldOrder = ["source", "editor_config", "grouping", "mode", "target", "occurrence", "side",
+  "depth", "depth_role", "regex_role", "target_role", "pattern", "flags", "match_location", "missing",
+  "role_override", "custom_role", "serialization", "separator", "preset", "order_id", "messages"];
+meta.configSchema.properties = Object.fromEntries(fieldOrder.map(key => {
+  const field = nativeFields[key];
+  if (!["source", "editor_config"].includes(key)) {
+    field.visibleWhen = { ...field.visibleWhen, source: field.visibleWhen?.source ?? ["panel", "json"] };
+  }
+  return [key, field];
+}));
+
+export function unpackEditorConfig(envelope) {
+  requireValue(object(envelope) && envelope.kind === "newapi-tavern-config" && envelope.version === 1,
+    "Paste a complete newapi-tavern-config v1 package exported by tools/editor.html");
+  requireValue(object(envelope.config) && ["panel", "json"].includes(envelope.config.source ?? "panel"),
+    "The configuration package must contain a panel/json config, not another editor package");
+  return envelope.config;
+}
 
 function requireValue(condition, message) {
   if (!condition) throw new Error(message);
@@ -158,6 +185,7 @@ function tavernEntries(preset, orderId, warnings) {
 
 // Shared by runtime validation, the CLI and tests. No state is retained between requests.
 export function preparePreset(config = {}) {
+  if (config.source === "editor") return preparePreset(unpackEditorConfig(config.editor_config));
   const source = config.source ?? "panel";
   const grouping = config.grouping ?? "whole";
   const serialization = config.serialization ?? "labels";

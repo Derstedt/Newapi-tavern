@@ -1,0 +1,44 @@
+{
+  "cases": [
+    {
+      "name": "editor package embeds text and ignores inactive outer fields",
+      "hook": "ingress",
+      "args": [
+        {"stage":"ingress","format":"openai","path":"/v1/chat/completions","config":{
+          "source":"editor","messages":[{"role":"user","content":"IGNORED"}],
+          "editor_config":{"kind":"newapi-tavern-config","version":1,"config":{
+            "source":"panel","mode":"embed","target":"system","serialization":"plain",
+            "messages":[{"role":"user","content":"P"}]}}
+        }},
+        {"body":{"messages":[{"role":"system","content":"S"},{"role":"user","content":"U"}]}}
+      ],
+      "expected":{"action":"continue","effects":[{"type":"json.patch","ops":[{"op":"replace","path":"/messages/0/content","value":"S\n\nP"}]}]}
+    },
+    {
+      "name": "editor labelled embed changes Responses instructions only",
+      "hook": "ingress",
+      "args": [
+        {"stage":"ingress","format":"openai_responses","path":"/v1/responses","config":{
+          "source":"editor","editor_config":{"kind":"newapi-tavern-config","version":1,"config":{
+            "source":"panel","mode":"embed","target":"system","serialization":"labels",
+            "messages":[{"role":"user","content":"P"},{"role":"assistant","content":"Q"}]}}
+        }},
+        {"body":{"instructions":"S","input":"U"}}
+      ],
+      "expected":{"action":"continue","effects":[{"type":"json.patch","ops":[{"op":"replace","path":"/instructions","value":"S\n\n[user]\nP\n\n[assistant]\nQ"}]}]}
+    },
+    {
+      "name": "editor package accepts a JSON preset source without duplicating the panel",
+      "hook": "ingress",
+      "args": [
+        {"stage":"ingress","format":"openai","path":"/v1/chat/completions","config":{
+          "source":"editor","editor_config":{"kind":"newapi-tavern-config","version":1,"config":{
+            "source":"json","preset":{"messages":[{"role":"system","content":"P"}]},"role_override":"assistant"
+          }}
+        }},
+        {"body":{"messages":[{"role":"user","content":"U"}]}}
+      ],
+      "expected":{"action":"continue","effects":[{"type":"json.patch","ops":[{"op":"add","path":"/messages/0","value":{"role":"assistant","content":"P"}}]}]}
+    }
+  ]
+}
