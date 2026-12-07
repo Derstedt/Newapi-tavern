@@ -16,14 +16,19 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - name: Test request behavior
+      - name: Test request behavior and import tools
         run: npm test
       - name: Check New API plugin metadata
         run: >-
           docker run --rm -v "$PWD:/workspace:ro" -w /workspace
           calciumion/new-api:v1.0.0-rc.52 plugin lint plugin.js
-      - name: Replay fixtures in New API
+      - name: Replay legacy fixtures in New API
         run: >-
           docker run --rm -v "$PWD:/workspace:ro" -w /workspace
           calciumion/new-api:v1.0.0-rc.52
           plugin test plugin.js --fixture fixtures/ingress.json
+      - name: Replay v2 fixtures in New API
+        run: >-
+          docker run --rm -v "$PWD:/workspace:ro" -w /workspace
+          calciumion/new-api:v1.0.0-rc.52
+          plugin test plugin.js --fixture fixtures/processor-v2.json

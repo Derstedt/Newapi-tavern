@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Newapi Tavern · 预设文件导入</title>
+<style>
+:root{font:16px/1.65 system-ui,sans-serif;color:#17243b;background:#f4f6fa}body{max-width:920px;margin:40px auto;padding:0 24px}h1{font-size:28px;margin-bottom:8px}p{margin:10px 0}section{background:white;border:1px solid #d8dfeb;border-radius:12px;padding:24px;margin:24px 0}label{display:block;font-weight:600;margin:12px 0}textarea{box-sizing:border-box;width:100%;min-height:330px;padding:16px;border:1px solid #bac6d8;border-radius:6px;font:14px/1.5 ui-monospace,monospace;resize:vertical}button{font:inherit;cursor:pointer;padding:8px 16px;margin:8px 10px 0 0;border:1px solid #bac6d8;border-radius:6px;background:#edf3ff}button:disabled{opacity:.45;cursor:default}#status{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#52627a}code{background:#edf1f7;padding:2px 5px}
+</style>
+<h1>预设文件导入</h1>
+<p>文件只在当前浏览器内读取，不上传到任何服务器。无需安装依赖，可直接打开本文件。</p>
+<section>
+<label for="file">选择原生预设或 SillyTavern JSON 文件</label>
+<input id="file" type="file" accept=".json,application/json">
+<p><small>支持 {messages:[…]}、消息数组和含 prompts 的酒馆预设。酒馆动态宏、世界书、角色卡和扩展脚本不在插件运行范围内。</small></p>
+<label for="json">整份预设 JSON（也可直接粘贴）</label>
+<textarea id="json" spellcheck="false" placeholder='{"version":2,"messages":[{"role":"system","content":"你的预设正文"}]}'></textarea>
+<button id="check" type="button">检查并格式化</button>
+<button id="copy" type="button" disabled>复制预设 JSON</button>
+<button id="download" type="button" disabled>下载整理后的 JSON</button>
+<p id="status" role="status" aria-live="polite">尚未读取文件。</p>
+</section>
+<section>
+<h2>保存到 New API</h2>
+<p>在「请求处理」中添加或编辑「酒馆预设后处理」实例，把「预设来源」改成「整份预设 JSON」，将上面的全部内容粘贴到「预设 JSON」字段。</p>
+<p>选择整体或分开处理、定位方式与目标后保存。文件读取页只检查 JSON 结构；插件在宿主保存时校验角色、定位、排序组与正则。</p>
+<p>酒馆预设使用「分开」时保留静态提示词的历史前后位置和深度；「整体」则统一放到你在面板选择的位置。含多个排序组时填写对应的「酒馆排序组 ID」。</p>
+<p><strong>当前 New API 配置表单没有插件可声明的文件上传控件，因此本页不会伪装成宿主面板中的上传按钮，也不会自动保存服务器配置。</strong></p>
+</section>
+<script>
+const input = document.querySelector('#json');
+const status = document.querySelector('#status');
+const copy = document.querySelector('#copy');
+const download = document.querySelector('#download');
+let readVersion = 0;
+function validate() {
+  copy.disabled = download.disabled = true;
+  const parsed = JSON.parse(input.value.replace(/^\uFEFF/, ''));
+  const preset = Array.isArray(parsed) ? { version: 2, messages: parsed } : parsed;
+  if (!preset || typeof preset !== 'object' || Array.isArray(preset) ||
+      (Array.isArray(preset.messages) === Array.isArray(preset.prompts))) {
+    throw new Error('请提供仅含 messages 或 prompts 列表的预设对象，或原生消息数组。');
+  }
+  input.value = JSON.stringify(preset, null, 2);
+  const native = Array.isArray(preset.messages);
+  const count = native ? preset.messages.length : preset.prompts.length;
+  status.textContent = `${native ? '原生' : '酒馆'}预设，共 ${count} 个定义。JSON 结构已检查，可整份复制到面板。` +
+    (native ? '' : '\n实际启用条目由 prompt_order 决定。动态宏保留原文；生成类型触发器不受支持，保存时会报告错误。');
+  copy.disabled = download.disabled = false;
+  return input.value;
+}
+function checked() {
+  try { return validate(); }
+  catch (error) { status.textContent = `读取失败：${error.message}`; return null; }
+}
+document.querySelector('#file').addEventListener('change', async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  copy.disabled = download.disabled = true;
+  const version = ++readVersion;
+  try { const value = await file.text(); if (version === readVersion) { input.value = value; checked(); } }
+  catch (error) { status.textContent = `文件读取失败：${error.message}`; }
+});
+input.addEventListener('input', () => { readVersion++; copy.disabled = download.disabled = true; });
+document.querySelector('#check').addEventListener('click', checked);
+copy.addEventListener('click', async () => {
+  const value = checked();
+  if (value === null) return;
+  try { await navigator.clipboard.writeText(value); status.textContent = '已复制整份预设。请在 New API 的「预设 JSON」字段粘贴并保存。'; }
+  catch { input.focus(); input.select(); status.textContent = '内容已选中，请按 Ctrl+C 或 Cmd+C 复制。'; }
+});
+download.addEventListener('click', () => {
+  const value = checked();
+  if (value === null) return;
+  const url = URL.createObjectURL(new Blob([value + '\n'], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url; link.download = 'tavern-preset.json'; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+</script>
+</html>

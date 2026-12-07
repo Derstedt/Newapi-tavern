@@ -1,12 +1,30 @@
 ---
 changelogVersion: 1
 plugin: "context_preinject"
-version: "1.1.0"
+version: "2.0.0"
 locale: "en"
 translations:
   zh-CN: CHANGELOG.zh-CN.md
 ---
 # Changelog
+
+## [2.0.0]
+
+### Added
+
+- Relative insertion, true in-message embedding and history-depth injection.
+- Whole blocks or separate entry placements; first/second/last/penultimate role targets.
+- Native system/user/assistant/custom roles, independent target roles and role override.
+- Whole-embedding plain, role-labelled and JSON text structure; regex message/span anchors.
+- Native JSON and static SillyTavern preset import, offline file reader and shared-parser CLI.
+- Snapshot-based planning, narrow media-safe patches and atomic tool-transaction boundaries.
+- Native panel controls, import/protocol regression tests and additional official-host fixtures.
+
+### Migration
+
+- Plugin key remains context_preinject. Existing v1 instances retain prepend behavior.
+- Tavern dynamic macros, character/world state and scripts are not executed; trigger-specific
+  active prompts are rejected. The file reader is a companion, not a native host upload widget.
 
 ## [1.1.0]
 

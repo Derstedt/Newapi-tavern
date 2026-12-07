@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "name": "学术讨论",
+  "messages": [
+    { "name": "推导规范", "enabled": true, "role": "system", "content": "明确假设，检查量纲，区分结论与猜测。" },
+    { "name": "回答结构", "enabled": true, "role": "user", "content": "先给出结论，再展开推导。" },
+    { "name": "历史末尾提醒", "enabled": true, "role": "system", "content": "最后核对边界条件。", "override": true, "mode": "depth", "depth": 0 }
+  ]
+}
