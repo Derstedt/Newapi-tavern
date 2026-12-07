@@ -53,7 +53,7 @@ export const meta = {
       custom_role: { ...string("Custom injection role", "共享自定义角色名称", "system"), minLength: 1 },
       role_override: choice("Injection role override", "覆盖所有条目的角色", ["preserve", ...roles], "preserve", ["保留每条角色", "system", "user", "assistant", "自定义角色"]),
       serialization: { ...choice("Embedding serialization", "嵌入时如何组织正文", ["plain", "labels", "json"], "labels", ["只拼接正文（一般指令）", "正文前加角色名（示例对话）", "JSON 文本（保留数据结构）"]),
-        description: text("Embedding inherits the target role; labels/JSON are text, not API messages", "仅嵌入有效。例：原 system 正文 S，预设 user:P、assistant:Q。纯正文→S\n\nP\n\nQ；角色名→S\n\n[user]\nP\n\n[assistant]\nQ；JSON→S 后接 [{role:user,content:P},…] 的 JSON 文本。三者仍是原来一条 system，标签不是 API 身份。通常选纯正文；需示例对话选角色名；下游确需结构化文本才选 JSON。完整演示见可视化编辑器") },
+        description: text("Embedding inherits the target role; labels/JSON are text, not API messages", "仅嵌入有效。例：原 system 正文 S，预设 user:P、assistant:Q。纯正文依次连接 S、P、Q；角色名依次连接 S、[user] P、[assistant] Q；JSON→S 后接 [{role:user,content:P},…] 的 JSON 文本。三者仍是原来一条 system，标签不是 API 身份。通常选纯正文；需示例对话选角色名；下游确需结构化文本才选 JSON。完整演示见可视化编辑器") },
       separator: { ...string("Text separator", "嵌入文本之间的分隔符", "\n\n"), format: "textarea",
         description: text("Only embedding uses this. Two actual line breaks by default, not the literal characters \\n. The guided editor offers visible choices", "仅嵌入使用。默认两个实际换行，即段落间空一行；不是字面量 \\n。可视化编辑器提供空一行、换行、不分隔及自定义选项，并显示转义后的真实值") },
       ...placementSchema,
